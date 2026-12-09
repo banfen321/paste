@@ -1,0 +1,16 @@
+[package]
+name = "paste-wasm"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.99"
+description = "WebAssembly bindings of paste-core for the browser client"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+paste-core = { path = ".." }
+wasm-bindgen = "0.2.130"
+getrandom = { version = "0.4.3", features = ["wasm_js"] }

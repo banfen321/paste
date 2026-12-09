@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>paste: join</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main>
+  <header><h1>paste</h1></header>
+  <section class="card inv">
+    <h2 id="invTitle">Join</h2>
+    <form id="invPass" hidden autocomplete="off">
+      <p class="muted">Choose a password. It stays with you: the administrator never sees it.</p>
+      <label>Password <input id="iPass" type="password" autocomplete="new-password" required></label>
+      <button type="submit">Continue</button>
+    </form>
+    <form id="invTotp" hidden autocomplete="off">
+      <p class="muted">Add this account to an authenticator app (scan the link or enter the key), then type the 6-digit code it shows.</p>
+      <p><a id="iUri" class="btn">Open in authenticator app</a></p>
+      <code id="iSecret" class="devcode"></code>
+      <label>Code <input id="iCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+      <button type="submit">Create account</button>
+    </form>
+    <div id="invDone" hidden>
+      <p><b>Account created.</b> Save these recovery codes somewhere safe. Each works once if you lose your password; they are shown only now.</p>
+      <code id="iCodes" class="devcode" style="white-space:pre-line"></code>
+      <p><a class="btn" href="/">Sign in</a></p>
+    </div>
+    <p id="iErr" class="err" role="alert"></p>
+  </section>
+</main>
+<script src="/invite.js"></script>
+</body>
+</html>

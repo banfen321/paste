@@ -1,0 +1,28 @@
+image:
+  repository: paste
+  tag: latest
+  pullPolicy: IfNotPresent
+# The master key encrypts everything on the server. Either let the chart create the Secret from `masterKey`
+# (testing only: it ends up in Helm release history) or create a Secret yourself and name it in `existingSecret`
+# (key: PASTE_MASTER_KEY). To keep metadata in PostgreSQL instead of SQLite, add the key PASTE_DATABASE_URL
+# (postgres://user:pass@host:5432/db) to that Secret; blobs still live on the volume below.
+# Optional single sign-on: add PASTE_OIDC_ISSUER, PASTE_OIDC_CLIENT_ID, PASTE_OIDC_CLIENT_SECRET, PASTE_OIDC_REDIRECT_URL
+# and PASTE_OIDC_NAME to the same Secret (all keys of it become environment variables), see README.
+masterKey: ""
+existingSecret: ""
+publicURL: ""          # https://your.host as users open it: enables passkeys
+trustProxy: 1          # number of trusted reverse proxies in front (ingress controller = 1)
+persistence:
+  size: 5Gi
+  storageClassName: ""
+service:
+  port: 8080
+ingress:
+  enabled: false
+  className: ""
+  host: paste.example.com
+  tls: []              # [{secretName: ..., hosts: [paste.example.com]}]
+  annotations: {}
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 1Gi}   # Argon2id uses up to 64 MiB per login and links up to 1 GiB by design: leave room

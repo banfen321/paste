@@ -1,0 +1,8 @@
+# Default rules plus one allowance: docs/vectors holds public cryptographic test vectors (fixed hex keys and
+# ciphertexts that the tests and the independent Go verifier read). They are not secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "public test vectors"
+paths = ['''docs/vectors/''']

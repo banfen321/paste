@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#2563eb">
+<title>paste</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>paste</h1>
+    <div id="who" hidden><span id="whoName"></span> <button id="setBtn" class="ghost">Settings</button> <button id="logout" class="ghost">Log out</button></div>
+  </header>
+
+  <form id="login" hidden autocomplete="on">
+    <label>Username <input id="lUser" name="username" autocomplete="username" required autocapitalize="none"></label>
+    <label>Password <input id="lPass" name="password" type="password" autocomplete="current-password" required></label>
+    <label>Authenticator code <input id="lCode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></label>
+    <button type="submit">Log in</button>
+    <p id="lErr" class="err" role="alert"></p>
+    <p id="sso" hidden><a id="ssoBtn" class="btn" href="/oidc/login"></a></p>
+    <p id="pkLogin" hidden><button type="button" id="pkBtn" class="ghost">Sign in with a passkey</button></p>
+  </form>
+
+  <details id="recover" hidden>
+    <summary>Forgot your password?</summary>
+    <form id="recForm" autocomplete="off">
+      <p class="muted">Enter one recovery code plus your authenticator code (or a second recovery code). This restores access to your account, not to end-to-end encrypted data whose password you lost.</p>
+      <label>Username <input id="rUser" autocomplete="username" required autocapitalize="none"></label>
+      <label>Recovery code <input id="rCode" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+      <label>Authenticator code or second recovery code <input id="rSecond" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+      <label>New password <input id="rNew" type="password" autocomplete="new-password" required></label>
+      <button type="submit">Set new password</button>
+      <p id="rErr" class="err" role="alert"></p>
+      <p id="rOk" class="muted" role="status"></p>
+    </form>
+  </details>
+
+  <div id="app" class="layout" hidden>
+    <aside id="drop" class="card composer">
+      <textarea id="text" rows="5" placeholder="Ctrl+V anywhere saves instantly. Drop files or folders here. Markdown is supported. Type and press Ctrl+Enter to send." spellcheck="false"></textarea>
+      <div class="row">
+        <button id="sendText">Send text</button>
+        <label class="btn">Files… <input id="file" type="file" multiple hidden></label>
+        <label class="btn">Folder… <input id="dir" type="file" webkitdirectory hidden></label>
+      </div>
+      <div class="modes" role="radiogroup" aria-label="What to do with it">
+        <button type="button" role="radio" aria-checked="true" data-mode="save" class="on">Save</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="link">Share link</button>
+        <button type="button" role="radio" aria-checked="false" data-mode="user">Send to user</button>
+        <input type="checkbox" id="asLink" hidden>
+        <input type="checkbox" id="toUser" hidden>
+      </div>
+      <p id="modeHint" class="muted"></p>
+      <p id="devHint" class="devhint" hidden><span id="devMsg"></span> <button type="button" id="devSetup" class="sm">Set up</button></p>
+      <input id="toName" placeholder="Recipient user name" aria-label="Recipient user name" autocomplete="off" autocapitalize="none" hidden>
+      <details id="more" class="more">
+        <summary>Options</summary>
+        <div class="optgrid">
+          <label>Keep for
+            <select id="ttl">
+              <option value="600">10 min</option>
+              <option value="3600">1 hour</option>
+              <option value="86400">1 day</option>
+              <option value="604800">7 days</option>
+              <option value="2592000">30 days</option>
+              <option value="0" selected>forever</option>
+            </select>
+          </label>
+          <label class="inl"><input type="checkbox" id="burn"> Delete after the first read</label>
+          <label class="inl"><input type="checkbox" id="plainSave"> Store without encryption in the browser <span class="muted">(the server can read it; for API/MCP use and server-side search)</span></label>
+          <input id="pass" type="password" placeholder="Passphrase of an older passphrase-encrypted item" aria-label="Passphrase" autocomplete="off" hidden>
+        </div>
+      </details>
+      <div class="row opts" id="lnkOpts" hidden>
+        <label>Link works for
+          <select id="lnkTtl"><option value="3600">1 hour</option><option value="86400" selected>1 day</option><option value="604800">7 days</option><option value="2592000">30 days</option></select>
+        </label>
+        <label>Opens
+          <select id="lnkReads"><option value="0">any number of times</option><option value="1">once</option><option value="5">5 times</option><option value="20">20 times</option></select>
+        </label>
+        <input id="lnkPass" type="password" placeholder="optional link password (12+)" autocomplete="new-password">
+      </div>
+      <progress id="prog" max="1" value="0" hidden></progress>
+      <p id="msg" class="err" role="status"></p>
+      <div id="linkOut" class="newtok" hidden>
+        <p class="muted">Link. The part after # is the key and never reaches the server:</p>
+        <code id="linkVal"></code>
+        <div class="row"><button id="linkCopy" class="sm">Copy link</button></div>
+      </div>
+      <p id="quota" class="muted"></p>
+    </aside>
+
+    <section class="history">
+      <details id="inbox" class="card" open hidden>
+        <summary>Received <span id="inCount" class="muted"></span></summary>
+        <ul id="inList" class="toklist"></ul>
+        <p id="inEmpty" class="muted">Nothing received.</p>
+      </details>
+      <div class="row tools" id="tools">
+        <input id="search" type="search" placeholder="Search names and text…" autocomplete="off">
+        <select id="filter"><option value="all">All</option><option value="text">Text</option><option value="image">Images</option><option value="file">Files</option></select>
+      </div>
+      <div id="list"></div>
+      <div class="row" id="moreRow" hidden><button id="more" class="ghost">Show more</button><span id="moreInfo" class="muted"></span></div>
+      <p id="empty" class="muted" hidden>Empty.</p>
+    </section>
+  </div>
+</main>
+<dialog id="settings" aria-labelledby="setTitle">
+  <div class="sethead"><h2 id="setTitle">Settings</h2><button type="button" id="setClose" class="ghost" aria-label="Close">Close</button></div>
+  <div class="setbody">
+    <nav id="setNav"><button type="button" data-tab="devices">Devices</button><button type="button" data-tab="tokens">API &amp; MCP tokens</button><button type="button" data-tab="links">Public links</button><button type="button" data-tab="password">Password</button><button type="button" data-tab="codes">Recovery codes</button><button type="button" data-tab="passkeys">Passkeys</button><button type="button" data-tab="oidc">Single sign-on</button><button type="button" data-tab="sessions">Sessions</button><button type="button" data-tab="export">Export</button><button type="button" data-tab="users">Users</button></nav>
+    <div class="setpane">
+      <details id="tokens">
+        <summary>API &amp; MCP tokens</summary>
+        <p class="muted">A token gives scripts and MCP clients (Claude, etc.) access to your items. Shown once; revoke any time.</p>
+        <div class="tform">
+          <label>Token name
+            <input id="tLabel" placeholder="e.g. laptop, claude-mcp" maxlength="32" autocomplete="off" autocapitalize="none">
+          </label>
+          <label>Authenticator code
+            <input id="tCode" placeholder="6 digits" inputmode="numeric" maxlength="7" autocomplete="one-time-code" aria-label="Authenticator code">
+          </label>
+          <label class="inl tro"><input type="checkbox" id="tRo"> Read-only <span class="muted">(can list and read, cannot create or delete)</span></label>
+          <button id="tCreate">Create token</button>
+          <p class="muted thint">A fresh code from your authenticator app confirms it is you. Each code works once.</p>
+        </div>
+        <p id="tErr" class="err" role="status"></p>
+        <div id="tNew" class="newtok" hidden>
+          <p class="muted">Copy it now, it will not be shown again:</p>
+          <code id="tVal"></code>
+          <div class="row"><button id="tCopy" class="sm">Copy token</button><button id="tCopyMcp" class="sm">Copy MCP command</button></div>
+        </div>
+        <ul id="tList" class="toklist"></ul>
+      </details>
+      <details id="links">
+        <summary>Public links</summary>
+        <p class="muted">Links you created. Revoking deletes the stored object, so the link stops working at once. Keys are not stored on the server, so a link cannot be shown again.</p>
+        <ul id="lList" class="toklist"></ul>
+        <p id="lkErr" class="err" role="status"></p>
+      </details>
+      <details id="password">
+        <summary>Password</summary>
+        <p class="muted">At least 12 characters (16 if you use only letters or only digits), not a common password, not containing your user name.</p>
+        <div class="tform">
+          <label>Current password
+            <input id="pCur" type="password" autocomplete="current-password">
+          </label>
+          <label>New password
+            <input id="pNew" type="password" autocomplete="new-password">
+          </label>
+          <label>Authenticator code
+            <input id="pCode" placeholder="6 digits" inputmode="numeric" maxlength="7" autocomplete="one-time-code" aria-label="Authenticator code">
+          </label>
+          <button id="pSave">Change password</button>
+          <p class="muted thint">Other browsers are signed out when the password changes. Each code works once.</p>
+        </div>
+        <p id="pErr" class="err" role="status"></p>
+      </details>
+      <details id="export">
+        <summary>Export</summary>
+        <p class="muted">Downloads all your current items as one AES-256 encrypted ZIP (opens in 7-Zip and most archivers). The server generates the passphrase and shows it once; the zip format hides contents but not file names. Items with browser-side E2E stay encrypted inside. Items set to delete after reading are included, not consumed.</p>
+        <div class="tform">
+          <label>Authenticator code
+            <input id="xCode" placeholder="6 digits" inputmode="numeric" maxlength="7" autocomplete="one-time-code" aria-label="Authenticator code">
+          </label>
+          <button id="xGo">Download export (ZIP, built on the server)</button>
+        </div>
+        <p class="muted thint">Safer: build it here. Everything is decrypted and packed in this browser into a <code>.paste</code> file (Argon2id + ChaCha20-Poly1305); the passphrase is generated here and never sent anywhere. Items set to delete after reading are skipped. If E2E items need a passphrase, enter it in the form above first.</p>
+        <button id="xLocal">Build .paste here</button>
+        <p id="xErr" class="err" role="status"></p>
+        <div id="xNew" class="newtok" hidden>
+          <p class="muted">Passphrase for this archive, shown once:</p>
+          <code id="xPass"></code>
+          <div class="row"><button id="xCopy" class="sm">Copy passphrase</button></div>
+        </div>
+      </details>
+      <details id="codes">
+        <summary>Recovery codes</summary>
+        <p class="muted">Ten single-use codes to regain access to your account if you forget your password. They do not unlock end-to-end encrypted data. <span id="cLeft"></span></p>
+        <div class="tform">
+          <label>Password
+            <input id="cPass" type="password" autocomplete="current-password">
+          </label>
+          <label>Authenticator code
+            <input id="cCode" placeholder="6 digits" inputmode="numeric" maxlength="7" autocomplete="one-time-code" aria-label="Authenticator code">
+          </label>
+          <button id="cMake">Generate new codes</button>
+          <p class="muted thint">This replaces your current codes. Store the new ones somewhere safe, they are shown once.</p>
+        </div>
+        <p id="cErr" class="err" role="status"></p>
+        <div id="cNew" class="newtok" hidden>
+          <code id="cList" style="white-space:pre-line"></code>
+          <div class="row"><button id="cCopy" class="sm">Copy codes</button></div>
+        </div>
+      </details>
+      <details id="devices">
+        <summary>Devices</summary>
+        <p class="muted">Keys for sending and receiving end-to-end encrypted, signed items between users. They are made and kept in each browser; the server never has them.</p>
+        <div id="dvBody"></div>
+        <p id="dvErr" class="err" role="status"></p>
+      </details>
+      <details id="passkeys" hidden>
+        <summary>Passkeys</summary>
+        <p class="muted">Sign in with your device's fingerprint, face or PIN instead of password + code.</p>
+        <ul id="pkList" class="toklist"></ul>
+        <div class="row"><input id="pkName" maxlength="60" placeholder="Name (e.g. Phone)" aria-label="Passkey name"><input id="pkCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="Authenticator code" aria-label="Authenticator code"><button id="pkAdd" class="sm">Add a passkey</button></div>
+        <p id="pkErr" class="err" role="status"></p>
+      </details>
+      <details id="oidc" hidden>
+        <summary>Single sign-on</summary>
+        <p class="muted">Sign in with your identity provider instead of password + code. Only identities you link here can sign in to this account.</p>
+        <ul id="oList" class="toklist"></ul>
+        <div class="row"><input id="oCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="Authenticator code" aria-label="Authenticator code"><button id="oLink" class="sm">Link an identity</button></div>
+        <p id="oErr" class="err" role="status"></p>
+      </details>
+      <details id="sessions">
+        <summary>Sessions</summary>
+        <p class="muted">Browsers logged in to your account. Revoke any you do not recognise.</p>
+        <ul id="sList" class="toklist"></ul>
+        <div class="row"><button id="sOthers" class="sm danger">Sign out all other sessions</button></div>
+        <p id="sErr" class="err" role="status"></p>
+      </details>
+      <details id="users" hidden>
+        <summary>Users</summary>
+        <p class="muted">Only an administrator can create accounts. An invitation is a one-time link: the new user chooses their own password and sets up their authenticator, so you never see either.</p>
+        <ul id="uList" class="toklist"></ul>
+        <div class="tform">
+          <label>New user name
+            <input id="uName" maxlength="32" autocomplete="off" autocapitalize="none" placeholder="e.g. anna">
+          </label>
+          <label>Your authenticator code
+            <input id="uCode" placeholder="6 digits" inputmode="numeric" maxlength="7" autocomplete="one-time-code" aria-label="Authenticator code">
+          </label>
+          <button id="uInvite">Create invitation</button>
+        </div>
+        <p id="uErr" class="err" role="status"></p>
+        <div id="uNew" class="newtok" hidden>
+          <p class="muted">Send this link to the person (it works once and expires in 48 hours):</p>
+          <code id="uLink"></code>
+          <div class="row"><button id="uCopy" class="sm">Copy link</button></div>
+        </div>
+        <p class="muted">Pending invitations</p>
+        <ul id="iList" class="toklist"></ul>
+      </details>
+    </div>
+  </div>
+</dialog>
+<script src="/hl.js"></script>
+<script src="/media.js"></script>
+<script src="/passkey.js"></script>
+<script src="/devlogic.js"></script>
+<script src="/app.js"></script>
+<script src="/devices.js"></script>
+<script src="/settings.js"></script>
+</body>
+</html>

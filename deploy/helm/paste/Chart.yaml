@@ -1,0 +1,7 @@
+apiVersion: v2
+name: paste
+description: Self-hosted, end-to-end encrypted file and text sharing
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+license: MIT OR Apache-2.0

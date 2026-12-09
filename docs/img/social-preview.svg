@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/><stop offset="1" stop-color="#16264a"/>
+    </linearGradient>
+    <linearGradient id="ac" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect x="0" y="0" width="14" height="640" fill="url(#ac)"/>
+  <g font-family="DejaVu Sans, sans-serif">
+    <!-- lock mark -->
+    <g transform="translate(96,96)">
+      <rect x="0" y="40" width="96" height="76" rx="14" fill="url(#ac)"/>
+      <path d="M20 40 V28 a28 28 0 0 1 56 0 V40" fill="none" stroke="#e2e8f0" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="48" cy="76" r="9" fill="#0b1220"/>
+    </g>
+    <text x="224" y="176" font-size="96" font-weight="bold" fill="#f8fafc">paste</text>
+    <text x="96" y="300" font-size="46" font-weight="bold" fill="#f8fafc">Self-hosted, end-to-end encrypted,</text>
+    <text x="96" y="358" font-size="46" font-weight="bold" fill="url(#ac)">post-quantum file and text sharing.</text>
+    <text x="96" y="428" font-size="26" fill="#94a3b8">Send to people and your own devices, or by link with no account.</text>
+    <text x="96" y="464" font-size="26" fill="#94a3b8">The server stores only ciphertext it cannot read.</text>
+    <g font-size="22" fill="#e2e8f0">
+      <rect x="96" y="508" width="268" height="48" rx="24" fill="#1e3a8a" stroke="#3b82f6"/>
+      <text x="230" y="540" text-anchor="middle">ML-KEM-768 + X25519</text>
+      <rect x="380" y="508" width="190" height="48" rx="24" fill="#1e3a8a" stroke="#3b82f6"/>
+      <text x="475" y="540" text-anchor="middle">ML-DSA-65</text>
+      <rect x="586" y="508" width="176" height="48" rx="24" fill="#134e4a" stroke="#22d3ee"/>
+      <text x="674" y="540" text-anchor="middle">Self-hosted</text>
+      <rect x="778" y="508" width="236" height="48" rx="24" fill="#134e4a" stroke="#22d3ee"/>
+      <text x="896" y="540" text-anchor="middle">MIT OR Apache-2.0</text>
+    </g>
+    <text x="1184" y="600" font-size="22" fill="#64748b" text-anchor="end">cd-linux.club</text>
+  </g>
+</svg>

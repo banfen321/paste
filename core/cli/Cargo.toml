@@ -1,0 +1,14 @@
+[package]
+name = "paste-cli"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.99"
+description = "Offline tool for paste: open .paste exports, make and open link objects"
+repository = "https://github.com/banfen321/paste"
+publish = false
+
+[dependencies]
+paste-core = { path = ".." }
+
+[dev-dependencies]

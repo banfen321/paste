@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>paste: shared item</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main>
+  <header><h1>paste</h1></header>
+  <section class="card" id="box">
+    <p id="status" class="muted" role="status">Loading…</p>
+    <form id="pwForm" hidden autocomplete="off">
+      <label>Password for this link <input id="pw" type="password" autocomplete="off" required></label>
+      <button type="submit">Open</button>
+    </form>
+    <div id="result" hidden>
+      <p class="muted" id="what"></p>
+      <pre id="text" class="sharetext" hidden></pre>
+      <div id="media" class="sharemedia" hidden></div>
+      <div class="row"><button id="copy" hidden>Copy text</button><button id="download" hidden>Download</button></div>
+    </div>
+    <p class="muted thint">Decrypted in your browser. The key is the part of the address after <code>#</code>; it is never sent to the server.</p>
+  </section>
+</main>
+<script src="/media.js"></script>
+<script type="module" src="/share.js"></script>
+</body>
+</html>

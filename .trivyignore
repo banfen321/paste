@@ -1,0 +1,3 @@
+# Accepted vulnerabilities. One CVE id per line, each with a reason and an expiry date, e.g.:
+#   CVE-2026-0000 exp:2027-03-01   # why it is not exploitable here
+# Empty on purpose: the gate fails on HIGH/CRITICAL with a known fix.

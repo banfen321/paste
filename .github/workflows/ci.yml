@@ -1,0 +1,79 @@
+# Continuous integration. Actions are pinned to commit SHAs (the version is in the trailing comment).
+name: ci
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * *"   # daily: new advisories appear without code changes
+permissions:
+  contents: read
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: {POSTGRES_HOST_AUTH_METHOD: trust}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PASTE_TEST_POSTGRES_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff  # v5
+        with: {go-version-file: go.mod}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq p7zip-full
+      - run: go vet ./...
+      - run: go test -race -count=1 -coverprofile=cover.out ./...
+      - run: sh scripts/covercheck.sh
+      - run: node --test web-test/hl.test.js web-test/media.test.js web-test/passkey.test.js web-test/devices.test.js
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+  rust:
+    runs-on: ubuntu-24.04
+    defaults: {run: {working-directory: core}}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # stable
+        with: {components: "clippy, rustfmt", targets: wasm32-unknown-unknown}
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo run -q --locked --example gen_vectors | diff - ../docs/vectors/core-v1.json
+      - run: cargo install --locked cargo-audit@0.22.0 cargo-deny@0.22.2
+      - run: cargo audit --deny warnings && cargo deny check
+  wasm:
+    runs-on: ubuntu-24.04
+    container: rust:1.99-slim   # the toolchain image the project builds the WASM module with (Ubuntu's older binaryen breaks it)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends nodejs binaryen
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo install --locked wasm-bindgen-cli@0.2.130
+      - run: TARGET=nodejs sh scripts/build-wasm.sh && node --test core/wasm/test/wasm.test.mjs
+  secrets-and-deps:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with: {fetch-depth: 0}
+      - uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc  # v2
+        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with: {scan-type: fs, severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1"}
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: docker build -t paste:ci --build-arg VERSION=${{ github.sha }} .
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with: {image-ref: "paste:ci", severity: "HIGH,CRITICAL", ignore-unfixed: true, exit-code: "1"}
+      - run: |
+          docker run -d --name paste-ci -p 8080:8080 -e PASTE_MASTER_KEY="$(openssl rand -hex 32)" -e PASTE_INSECURE_HTTP=1 paste:ci
+          curl -fsS --retry 15 --retry-all-errors --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/healthz
+  helm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: azure/setup-helm@bf6a7d304bc2fdb57e0331155b7ebf2c504acf0a  # v4
+      - run: helm lint deploy/helm/paste --set masterKey=ci && helm template r deploy/helm/paste --set masterKey=ci >/dev/null
