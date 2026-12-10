@@ -25,7 +25,7 @@ async function errText(r) { try { return (await r.json()).error; } catch { retur
 
 // ---- syntax highlighting (hl.js) and copy feedback ----
 const HL = window.PasteHL;
-const hlNodes = (text, lang, perLine) => lang ? HL.toNodes(perLine ? HL.tokenizeLines(text, lang) : HL.tokenize(text, lang), document) : [text];
+const hlNodes = (text, lang, perLine) => HL.toNodes(!lang ? [['', text]] : perLine ? HL.tokenizeLines(text, lang) : HL.tokenize(text, lang), document);
 const flashes = new Map(); // item id -> ms until which its Copy button shows "Copied"
 const FLASH_MS = 1600;
 function flashBtn(b, label = '✓ Copied') { // for static buttons that survive re-renders

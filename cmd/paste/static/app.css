@@ -99,6 +99,9 @@ label.inl{display:inline-flex;grid-template-columns:none;gap:6px;align-items:cen
 .md th,.md td{border:1px solid var(--bd);padding:4px 10px}
 .md th{background:var(--soft)}
 .md a{color:var(--ac)}
+a.url{color:var(--ac);text-decoration:underline}
+a.url span{color:inherit}
+.md pre a.url{color:#93c5fd}
 /* copy feedback */
 button.ok,button.ok:hover{background:#e6f6ec;border-color:#2e9d57;color:#17703a}
 button.sm{transition:background .15s,border-color .15s,color .15s}

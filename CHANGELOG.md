@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow the pro
 
 ## [Unreleased]
 
+### Added
+- Web addresses in saved text are clickable (preview, full view and code blocks); they open in a new tab.
+
 ### Changed
 - Opening a picture, song or video shows a placeholder with download progress; sending shows the encrypting, uploading and saving steps.
 

@@ -285,14 +285,56 @@
     return '';
   }
 
-  // tokens -> DOM nodes (text via textContent only)
-  function toNodes(tokens, doc) {
-    return tokens.map(([t, s]) => {
-      if (!t) return doc.createTextNode ? doc.createTextNode(s) : s;
-      const e = doc.createElement('span'); e.className = 'tk-' + t; e.textContent = s; return e;
-    });
+  // ---- links ----
+  // [start, end) of every http(s) address in the text. Trailing punctuation and unmatched brackets stay outside;
+  // an address ending in '…' was cut by a preview and is not offered as a link.
+  function urls(text) {
+    const re = /\bhttps?:\/\/[^\s<>"'`\\]+/gi, out = [];
+    let m;
+    while ((m = re.exec(text))) {
+      let u = m[0];
+      if (u.endsWith('\u2026')) continue;
+      for (;;) {
+        const c = u[u.length - 1], open = { ')': '(', ']': '[', '}': '{' }[c];
+        if ('.,;:!?*~|'.includes(c) || (open && u.split(open).length < u.split(c).length)) u = u.slice(0, -1);
+        else break;
+      }
+      try { if (!/[${}]/.test(new URL(u).hostname)) out.push([m.index, m.index + u.length]); } catch { /* not an address */ }
+    }
+    return out;
   }
 
-  root.PasteHL = { tokenize, tokenizeLines, detect, lang, toNodes, NAMES, MAX };
+  // tokens -> DOM nodes (text via textContent only). Addresses become links even when the highlighter split them
+  // into several tokens.
+  function toNodes(tokens, doc) {
+    const text = tokens.map(t => t[1]).join(''), links = urls(text), out = [];
+    const node = (t, s) => {
+      if (!t) return doc.createTextNode ? doc.createTextNode(s) : s;
+      const e = doc.createElement('span'); e.className = 'tk-' + t; e.textContent = s; return e;
+    };
+    let pos = 0, k = 0, a = null;
+    for (const [t, s] of tokens) {
+      let i = 0;
+      while (i < s.length) {
+        const l = links[k], at = pos + i;
+        const inside = !!l && at >= l[0];
+        const stop = !l ? pos + s.length : Math.min(pos + s.length, inside ? l[1] : l[0]);
+        const piece = node(t, s.slice(i, stop - pos));
+        if (inside) {
+          if (!a) {
+            a = doc.createElement('a'); a.className = 'url'; a.href = text.slice(l[0], l[1]);
+            a.target = '_blank'; a.rel = 'noopener noreferrer nofollow'; out.push(a);
+          }
+          a.append(piece);
+          if (stop === l[1]) { a = null; k++; }
+        } else out.push(piece);
+        i = stop - pos;
+      }
+      pos += s.length;
+    }
+    return out;
+  }
+
+  root.PasteHL = { tokenize, tokenizeLines, detect, lang, toNodes, urls, NAMES, MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.PasteHL;
 })(typeof window !== 'undefined' ? window : globalThis);

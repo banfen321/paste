@@ -146,3 +146,43 @@ test('performance: 140 KB of shell tokenizes quickly', () => {
   assert.equal(join(out), src);
   assert.ok(ms < 2000, `took ${ms} ms`);
 });
+
+// minimal DOM double: enough for toNodes
+const doc = {
+  createTextNode: s => ({ text: s }),
+  createElement: tag => ({
+    tag, kids: [], append(...k) { this.kids.push(...k); }, set textContent(s) { this.kids = [{ text: s }]; },
+  }),
+};
+const textOf = n => n.text !== undefined ? n.text : n.kids.map(textOf).join('');
+const anchors = (src, lang) => HL.toNodes(lang ? HL.tokenize(src, lang) : [['', src]], doc).filter(n => n.tag === 'a');
+
+test('links: addresses are found without surrounding punctuation', () => {
+  const found = s => HL.urls(s).map(([a, b]) => s.slice(a, b));
+  assert.deepEqual(found('see https://a.example/x?q=1&b=2#f.'), ['https://a.example/x?q=1&b=2#f']);
+  assert.deepEqual(found('(http://a.example), <https://b.example/>; "https://c.example"'), ['http://a.example', 'https://b.example/', 'https://c.example']);
+  assert.deepEqual(found('https://en.example/wiki/Go_(game) and https://youtu.example/ab_'), ['https://en.example/wiki/Go_(game)', 'https://youtu.example/ab_']);
+  assert.deepEqual(found('**https://a.example**\nHTTPS://B.example/\\n'), ['https://a.example', 'HTTPS://B.example/']);
+});
+
+test('links: only http(s) with a real host; cut or templated addresses stay text', () => {
+  for (const s of ['', 'javascript:alert(1)', 'data:text/html,x', 'ftp://a.example', 'https://', 'http://${HOST}/x', 'https://a.example/long…', 'xhttps://a.example'])
+    assert.deepEqual(HL.urls(s), [], JSON.stringify(s));
+});
+
+test('links: one safe anchor per address, even across highlighter tokens, and no text is lost', () => {
+  const url = 'https://a.example/p?x=1&y=2';
+  for (const lang of ['', 'sh', 'js', 'yaml', 'md', 'json', 'python', 'html']) {
+    const src = `curl ${url} done`;
+    const nodes = HL.toNodes(lang ? HL.tokenize(src, lang) : [['', src]], doc);
+    assert.equal(nodes.map(textOf).join(''), src, lang);
+    const a = nodes.filter(n => n.tag === 'a');
+    assert.equal(a.length, 1, lang);
+    assert.equal(a[0].href, url, lang);
+    assert.equal(textOf(a[0]), url, lang);
+    assert.equal(a[0].target, '_blank');
+    assert.equal(a[0].rel, 'noopener noreferrer nofollow');
+  }
+  assert.deepEqual(anchors('https://a.example https://b.example').map(a => a.href), ['https://a.example', 'https://b.example']);
+  assert.deepEqual(anchors('no links here', 'sh'), []);
+});
