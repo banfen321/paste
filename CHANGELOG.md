@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow the protocol generations in `docs/PROTOCOL.md`.
 
+## [Unreleased]
+
+### Changed
+- Opening a picture, song or video shows a placeholder with download progress; sending shows the encrypting, uploading and saving steps.
+
 ## [0.2] - 2026-12-09
 
 ### Added

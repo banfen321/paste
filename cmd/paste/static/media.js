@@ -40,6 +40,21 @@
     result(type) { this.fold(); return this.blob.slice(0, this.blob.size, type || ''); }
   }
 
-  root.PasteMedia = { info, playable, ext, MAX, Sink, FOLD };
+  const percent = (n, total) => total > 0 ? Math.min(100, Math.floor(n * 100 / total)) : 0;
+  // Reads a fetch Response into an ArrayBuffer, reporting the bytes received so far. total is only a size hint.
+  async function readAll(res, total, onprog) {
+    if (!res.body) return res.arrayBuffer();
+    const rd = res.body.getReader();
+    let buf = new Uint8Array(total > 0 ? total : 0), n = 0;
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      if (n + value.length > buf.length) { const g = new Uint8Array(Math.max(n + value.length, buf.length * 2)); g.set(buf.subarray(0, n)); buf = g; }
+      buf.set(value, n); n += value.length; onprog(n);
+    }
+    return n === buf.length ? buf.buffer : buf.slice(0, n).buffer;
+  }
+
+  root.PasteMedia = { info, playable, ext, MAX, Sink, FOLD, percent, readAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.PasteMedia;
 })(typeof window !== 'undefined' ? window : globalThis);

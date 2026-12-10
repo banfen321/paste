@@ -46,3 +46,27 @@ test('Sink keeps order and size across folds, result carries the requested type'
   assert.deepEqual([u[0], u[1], u[2], u[u.length - 2], u[u.length - 1]], [1, 2, 7, 7, 9]);
   assert.equal(new M.Sink().result().size, 0);
 });
+
+const streamed = (...chunks) => new Response(new ReadableStream({ start(c) { for (const x of chunks) c.enqueue(new Uint8Array(x)); c.close(); } }));
+
+test('percent is whole, bounded and safe without a total', () => {
+  for (const [n, total, want] of [[0, 10, 0], [1, 3, 33], [999, 1000, 99], [10, 10, 100], [11, 10, 100], [5, 0, 0], [5, undefined, 0]])
+    assert.equal(M.percent(n, total), want, `${n}/${total}`);
+});
+
+test('readAll returns the exact bytes and reports progress, whatever the size hint says', async () => {
+  for (const total of [5, 0, 2, 100, undefined]) {
+    const seen = [], buf = await M.readAll(streamed([1, 2], [3], [4, 5]), total, n => seen.push(n));
+    assert.deepEqual([...new Uint8Array(buf)], [1, 2, 3, 4, 5], 'total ' + total);
+    assert.equal(buf.byteLength, 5);
+    assert.deepEqual(seen, [2, 3, 5]);
+  }
+  assert.equal((await M.readAll(streamed(), 0, () => assert.fail('no data'))).byteLength, 0);
+});
+
+test('readAll passes a broken download on as an error and works without a stream', async () => {
+  const broken = new Response(new ReadableStream({ pull(c) { c.error(new Error('cut')); } }));
+  await assert.rejects(M.readAll(broken, 3, () => {}), /cut/);
+  const plainRes = { body: null, arrayBuffer: async () => new Uint8Array([7]).buffer };
+  assert.deepEqual([...new Uint8Array(await M.readAll(plainRes, 1, () => {}))], [7]);
+});

@@ -254,12 +254,30 @@ function lightbox(src, alt) {
   box.onclick = close; document.addEventListener('keydown', onKey); document.body.append(box);
 }
 const zoomable = (src, alt) => { const i = el('img', { src, alt, loading: 'lazy', className: 'zoom', title: 'Open full size' }); i.onclick = () => lightbox(src, alt); return i; };
+const loads = new Map(); // item id -> placeholder node shown while a picture/song/video is fetched and decrypted
+const paint = () => new Promise(r => setTimeout(r, 30)); // let the label appear before a blocking step
+function placeholder(kind) {
+  const bar = el('progress', { max: 100, value: 0 }), text = el('span', { textContent: 'Loading…' });
+  return { node: el('div', { class: 'loading' + (kind === 'audio' ? ' low' : '') }, text, bar), bar, text };
+}
 function dropPlayer(id) { const p = players.get(id); if (p) { p.node.pause?.(); URL.revokeObjectURL(p.url); players.delete(id); } }
 async function openMedia(it, st) { // decrypts/downloads the item and shows it inline: picture, song or video
   const cap = Math.max(MEDIA.MAX, (me && me.maxFile) || 0); // the whole file is held in memory; the server's file limit is the ceiling
   if (it.size > cap) { setMsg('Too large to play in the browser (over ' + fmtSize(cap) + ') — download it'); return; }
-  const { data, name } = await plain(it), m = MEDIA.info(name);
-  if (!m) { setMsg('Not a picture, song or video — download it'); return; }
+  if (loads.has(it.id)) return;
+  const ld = placeholder(mediaOf(it)?.kind);
+  loads.set(it.id, ld); render();
+  let got;
+  try {
+    got = await plain(it, async n => {
+      const p = MEDIA.percent(n, it.size);
+      ld.bar.value = p; ld.text.textContent = 'Loading ' + p + '%';
+      if (p === 100 && it.e2e) { ld.bar.removeAttribute('value'); ld.text.textContent = 'Decrypting…'; }
+    });
+  } catch (e) { loads.delete(it.id); render(); throw e; }
+  loads.delete(it.id);
+  const { data, name } = got, m = MEDIA.info(name);
+  if (!m) { render(); setMsg('Not a picture, song or video — download it'); return; }
   const url = URL.createObjectURL(mediaBlob(data, name));
   dropPlayer(it.id);
   if (it.burn) gone.set(it.id, it); // read once: keep showing it after the server has dropped it
@@ -271,13 +289,14 @@ async function openMedia(it, st) { // decrypts/downloads the item and shows it i
   if (m.kind !== 'image') node.play?.().catch(() => { /* autoplay refused: the controls are there */ });
 }
 
-async function fetchItem(it) {
+async function fetchItem(it, onprog) {
   const r = await api('/api/items/' + encodeURIComponent(it.id));
   if (!r.ok) throw new Error(await errText(r));
-  return r.arrayBuffer();
+  return onprog ? MEDIA.readAll(r, it.size, onprog) : r.arrayBuffer();
 }
-async function plain(it) { // -> {data, name} of the user-visible content
-  const buf = await fetchItem(it);
+async function plain(it, onprog) { // -> {data, name} of the user-visible content
+  const buf = await fetchItem(it, onprog);
+  if (onprog) await paint();
   if (!it.e2e) return { data: new Uint8Array(buf), name: it.name };
   if (isDevEnv(new Uint8Array(buf))) {
     const o = await devOpen(new Uint8Array(buf), it);
@@ -387,11 +406,13 @@ function renderItem(it) {
     acts.append(cb);
   } else {
     const m = mediaOf(it), pl = st.media && players.get(it.id);
+    const ld = loads.get(it.id);
     if (thumbs.has(it.id) && !pl) li.append(zoomable(thumbs.get(it.id), it.name));
+    if (ld) li.append(ld.node);
     if (pl) {
       li.append(pl.node);
       acts.append(btn('Hide', () => { dropPlayer(it.id); ui.set(it.id, { ...st, media: false }); render(); }));
-    } else if ((m && !thumbs.has(it.id)) || it.e2e) {
+    } else if (!ld && ((m && !thumbs.has(it.id)) || it.e2e)) {
       acts.append(btn(m && m.kind !== 'image' ? '▶ Play' : 'Open', async () => { try { await openMedia(it, st); } catch (e) { setMsg(e.message); } }));
     }
     acts.append(btn('Download', async () => {
@@ -438,6 +459,13 @@ function onSearch() {
 // ---- sending ----
 // A CDN in front may cap one request body (Cloudflare free: 100 MB), so big bodies go up in parts and are assembled by the server.
 const PART_AT = 90 * 1024 * 1024, PART = 48 * 1024 * 1024;
+// Progress under the composer. frac 0..1 = determinate bar, undefined = a step with no known length; no label hides it.
+function stage(label, frac) {
+  const bar = $('prog'), text = $('progText');
+  bar.hidden = text.hidden = !label; text.textContent = label || '';
+  if (frac === undefined) bar.removeAttribute('value'); else bar.value = frac;
+}
+const sending = frac => frac >= 1 ? stage('Saving…') : stage('Uploading ' + Math.floor(frac * 100) + '%', frac);
 function xhrJson(method, url, body, onprog) {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
@@ -455,16 +483,17 @@ async function uploadParts(query, body, size) {
     for (let n = 0, off = 0; off < size; n++, off += PART) {
       const part = body.slice(off, Math.min(off + PART, size));
       for (let attempt = 0; ; attempt++) {
-        try { await xhrJson('PUT', '/api/uploads/' + id + '/' + n, part, l => { $('prog').hidden = false; $('prog').value = (done + l) / size; }); break; }
+        try { await xhrJson('PUT', '/api/uploads/' + id + '/' + n, part, l => sending((done + l) / size)); break; }
         catch (e) { if (e.status !== 0 || attempt >= 2) throw e; } // only a dropped connection is retried; parts overwrite
       }
       done += part.size === undefined ? part.byteLength : part.size;
     }
+    stage('Saving…');
     const it = await xhrJson('POST', '/api/uploads/' + id + '/complete');
-    $('prog').hidden = true;
+    stage();
     return it;
   } catch (e) {
-    $('prog').hidden = true;
+    stage();
     xhrJson('DELETE', '/api/uploads/' + id).catch(() => {});
     throw e;
   }
@@ -475,9 +504,9 @@ function upload(query, body, path = '/api/items') {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open('POST', path + '?' + query); x.setRequestHeader('X-Paste', '1');
-    x.upload.onprogress = e => { if (e.lengthComputable) { $('prog').hidden = false; $('prog').value = e.loaded / e.total; } };
-    x.onload = () => { $('prog').hidden = true; x.status === 200 ? resolve(JSON.parse(x.responseText || '{}')) : reject(new Error(JSON.parse(x.responseText || '{}').error || 'error ' + x.status)); };
-    x.onerror = () => { $('prog').hidden = true; reject(new Error('network error')); };
+    x.upload.onprogress = e => { if (e.lengthComputable) sending(e.loaded / e.total); };
+    x.onload = () => { stage(); x.status === 200 ? resolve(JSON.parse(x.responseText || '{}')) : reject(new Error(JSON.parse(x.responseText || '{}').error || 'error ' + x.status)); };
+    x.onerror = () => { stage(); reject(new Error('network error')); };
     x.send(body);
   });
 }
@@ -514,10 +543,11 @@ async function sendFile(f) {
     let body = f, name = f.name, e2e = false;
     if (!$('plainSave').checked) {
       if (f.size > E2E_MAX) { setMsg('Browser encryption supports files up to ' + fmtSize(E2E_MAX) + '; use Options > store without encryption'); return; }
+      stage('Encrypting ' + f.name + '…'); await paint();
       body = await devSeal('file', f.name, f.type, new Uint8Array(await f.arrayBuffer())); name = 'encrypted.bin'; e2e = true;
     }
     await upload(baseQuery('file', name, e2e), body); setMsg(''); refresh();
-  } catch (e) { setMsg(f.name + ': ' + e.message); if (e.nodevice && window.openSettings) window.openSettings('devices'); }
+  } catch (e) { stage(); setMsg(f.name + ': ' + e.message); if (e.nodevice && window.openSettings) window.openSettings('devices'); }
 }
 
 // ---- API / MCP tokens (browser session only) ----
